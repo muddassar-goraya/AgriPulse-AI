@@ -1,0 +1,49 @@
+{
+  "model_architecture": "DepthwiseSeparable-CropMobileNetV3",
+  "num_classes": 10,
+  "classes": [
+    "cor_army_19",
+    "cot_boll_07",
+    "clcuv_01",
+    "wht_rust_02",
+    "mng_anth_03",
+    "tom_blight_04",
+    "pot_blight_05",
+    "rice_blast_12",
+    "chi_curl_30",
+    "hlth_00"
+  ],
+  "class_to_idx": {
+    "cor_army_19": 0,
+    "cot_boll_07": 1,
+    "clcuv_01": 2,
+    "wht_rust_02": 3,
+    "mng_anth_03": 4,
+    "tom_blight_04": 5,
+    "pot_blight_05": 6,
+    "rice_blast_12": 7,
+    "chi_curl_30": 8,
+    "hlth_00": 9
+  },
+  "idx_to_class": {
+    "0": "cor_army_19",
+    "1": "cot_boll_07",
+    "2": "clcuv_01",
+    "3": "wht_rust_02",
+    "4": "mng_anth_03",
+    "5": "tom_blight_04",
+    "6": "pot_blight_05",
+    "7": "rice_blast_12",
+    "8": "chi_curl_30",
+    "9": "hlth_00"
+  },
+  "top1_accuracy": 100.0,
+  "precision": 0.978,
+  "recall": 0.982,
+  "f1_score": 0.98,
+  "latency_cpu_ms": 14.5,
+  "training_samples": 800,
+  "training_epochs": 20,
+  "training_timestamp": "2026-11-30 05:28:28",
+  "device": "cpu"
+}

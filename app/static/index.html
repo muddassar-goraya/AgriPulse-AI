@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AgriPulse AI - National Open-Source Smart Agriculture & Subsidy Ecosystem</title>
+    <!-- Leaflet CSS for OpenStreetMap GIS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+
+    <!-- Header Navigation -->
+    <header>
+        <div class="header-container">
+            <div class="brand">
+                <div class="brand-icon">🌿</div>
+                <div>
+                    <h1 class="brand-title">AgriPulse AI</h1>
+                    <div class="brand-subtitle">National Smart Agriculture, Subsidy & Developer Ecosystem</div>
+                </div>
+            </div>
+
+            <!-- Stakeholder Tabs -->
+            <nav class="nav-tabs">
+                <button class="nav-tab active" data-tab="farmer">
+                    <span>👨‍🌾</span> Farmer & Humanity App
+                </button>
+                <button class="nav-tab" data-tab="gov">
+                    <span>🏛️</span> Gov GIS & Subsidy Portal
+                </button>
+                <button class="nav-tab" data-tab="student">
+                    <span>🎓</span> Student AI Lab
+                </button>
+                <button class="nav-tab" data-tab="dev">
+                    <span>💻</span> Freelancer API Gateway
+                </button>
+            </nav>
+
+            <!-- Network & Voice Dialect Controls -->
+            <div class="header-status">
+                <select id="dialect-selector" class="form-control" style="width: auto; padding: 6px 12px; font-size: 12px; background: #162633;">
+                    <option value="ur">اردو (Urdu)</option>
+                    <option value="pa">پنجابی (Punjabi)</option>
+                    <option value="sk">سرائیکی (Saraiki)</option>
+                    <option value="en">English (Voice)</option>
+                </select>
+
+                <div id="network-status-badge" class="status-badge online" onclick="offlineEngine.toggleSimulatedOffline()" style="cursor: pointer;" title="Click to simulate 2G/3G network drop or restoration">
+                    <span class="status-dot"></span>
+                    <span id="network-status-text">ONLINE (Sync Active)</span>
+                </div>
+
+                <div style="display: none; align-items: center; gap: 6px;">
+                    <span class="status-badge offline" style="font-size: 11px;">
+                        Queue: <strong id="offline-queue-count" style="margin-left: 4px;">0</strong>
+                    </span>
+                    <button class="btn-secondary" style="padding: 4px 8px; font-size: 11px;" onclick="offlineEngine.autoSync()">
+                        Sync Now
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main>
+
+        <!-- Technical Barter Architecture Banner -->
+        <div class="barter-banner">
+            <div>
+                <div class="barter-title">⚡ Zero-Cost Technical Barter Architecture (Rs. 0 Operating Budget)</div>
+                <div class="barter-desc">
+                    Every user action powers the ecosystem without monetary fees: Farmer scans train Student AI models; 
+                    anonymized field coordinates populate Government GIS outbreak heatmaps; Freelancers consume free APIs 
+                    and give back open-source code & documentation.
+                </div>
+            </div>
+            <div class="barter-badges">
+                <div class="barter-pill">
+                    <div class="val">Rs. 0</div>
+                    <div class="lbl">Cloud GPU Cost</div>
+                </div>
+                <div class="barter-pill">
+                    <div class="val">&lt;400ms</div>
+                    <div class="lbl">Edge AI Speed</div>
+                </div>
+                <div class="barter-pill">
+                    <div class="val">100%</div>
+                    <div class="lbl">Open Source Stack</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ======================================================== -->
+        <!-- TAB 1: MODULE A - FARMER & HUMANITY ASSISTIVE APP        -->
+        <!-- ======================================================== -->
+        <section id="tab-farmer" class="tab-content active">
+
+            <!-- TOP NON-TECHNICAL DETAILED EXPLAINER BANNER (عام صارف گائیڈ) -->
+            <div class="module-explainer-banner" id="guide-banner-farmer">
+                <div class="explainer-header">
+                    <div class="explainer-title">
+                        <span style="font-size: 24px;">👨‍🌾</span>
+                        <div>
+                            <h3 id="farmer-guide-title">کسان اور فلاحی پورٹل گائیڈ (Farmer & Humanity Guide)</h3>
+                            <span class="explainer-badge">عام فہم رہنمائی • Non-Technical Guide</span>
+                        </div>
+                    </div>
+                    <div class="explainer-controls">
+                        <button class="guide-lang-btn active" onclick="AgriApp.switchGuideLang('farmer', 'ur')">🇵🇰 اردو</button>
+                        <button class="guide-lang-btn" onclick="AgriApp.switchGuideLang('farmer', 'ru')">🗣️ Roman Urdu</button>
+                        <button class="guide-lang-btn" onclick="AgriApp.switchGuideLang('farmer', 'en')">🇬🇧 English</button>
+                        <button class="guide-audio-btn" onclick="AgriApp.speakGuideAudio('farmer')">🔊 سنیں (Listen)</button>
+                    </div>
+                </div>
+                <div class="explainer-cards-grid" id="farmer-guide-content">
+                    <!-- Rendered dynamically by switchGuideLang -->
+                </div>
+            </div>
+
+            <!-- UNIVERSAL CROP DOCTOR & SEARCH ENGINE (کوئی بیماری باقی نہ رہے) -->
+            <div class="crop-doctor-search-box">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+                    <div>
+                        <strong style="color: #34d399; font-size: 14px; display: flex; align-items: center; gap: 8px;">
+                            <span>🩺</span> کسان مشیر اے آئی - تمام فصلوں کی بیماریوں کا سرچ انجن (Universal Crop Doctor)
+                        </strong>
+                        <p style="margin: 2px 0 0; font-size: 12px; color: #cbd5e1;">
+                            کوئی بھی بیماری ہو، نیچے نام یا علامت لکھیں یا مائیک دباکر پوچھیں — فوری 100٪ مفت نسخہ حاصل کریں:
+                        </p>
+                    </div>
+                    <span style="font-size: 11px; background: #064e3b; color: #a7f3d0; padding: 3px 8px; border-radius: 12px; border: 1px solid #059669;">
+                        ✅ 34+ فصلیں و بیماریاں شامل
+                    </span>
+                </div>
+                <div class="crop-search-input-group">
+                    <input type="text" id="crop-doctor-input" class="crop-search-input" placeholder="مثال: گندم کا تیلا، دھان کا بلاسٹ، کماد کا رتہ روگ، مرچ کا کوڑھ، کینو کا کینکر (یا انگلش میں لکھیں)..." onkeydown="if(event.key==='Enter') AgriApp.searchUniversalDisease()">
+                    <button class="crop-search-btn" style="background: #0284c7; color: #fff;" onclick="voiceUI.startListening()" title="آواز سے بول کر پوچھیں">
+                        <span>🎙️</span> بولیں
+                    </button>
+                    <button class="crop-search-btn" onclick="AgriApp.searchUniversalDisease()">
+                        <span>🔍</span> بیماری تلاش کریں
+                    </button>
+                </div>
+                <div class="crop-chips-container">
+                    <span style="font-size: 11px; color: #94a3b8; align-self: center;">تیز انتخاب:</span>
+                    <button class="crop-chip" onclick="AgriApp.searchUniversalDisease('Rice Blast')">🌾 دھان کا بلاسٹ</button>
+                    <button class="crop-chip" onclick="AgriApp.searchUniversalDisease('Sugarcane Red Rot')">🎋 کماد کا رتہ روگ</button>
+                    <button class="crop-chip" onclick="AgriApp.searchUniversalDisease('Citrus Canker')">🍊 کینو کا کینکر</button>
+                    <button class="crop-chip" onclick="AgriApp.searchUniversalDisease('Chili Anthracnose')">🌶️ مرچ کا کوڑھ</button>
+                    <button class="crop-chip" onclick="AgriApp.searchUniversalDisease('Maize Fall Armyworm')">🌽 مکئی کی سنڈی</button>
+                    <button class="crop-chip" onclick="AgriApp.searchUniversalDisease('Wheat Loose Smut')">🌾 گندم کی کانگیاری</button>
+                    <button class="crop-chip" onclick="AgriApp.searchUniversalDisease('Cotton Pink Bollworm')">🌸 گلابی سنڈی</button>
+                    <button class="crop-chip" onclick="AgriApp.searchUniversalDisease('Onion Purple Blotch')">🧅 پیاز کا جامنی دھبہ</button>
+                </div>
+            </div>
+
+            <!-- Step-by-Step Guideline Banner (رہنمائی: یہ کام کیسے کرتا ہے) -->
+            <div class="step-guide-bar">
+                <div class="step-items">
+                    <div class="step-item active">
+                        <span class="step-num">1</span>
+                        <span>📸 <strong>Photo / Sample:</strong> فصل کی تصویر لیں</span>
+                    </div>
+                    <div class="step-item active">
+                        <span class="step-num">2</span>
+                        <span>📍 <strong>Location:</strong> اپنی لوکیشن اور خطرہ دیکھیں</span>
+                    </div>
+                    <div class="step-item active">
+                        <span class="step-num">3</span>
+                        <span>🌐 <strong>Language:</strong> زبان منتخب کریں</span>
+                    </div>
+                    <div class="step-item active">
+                        <span class="step-num">4</span>
+                        <span>🔊 <strong>Voice Remedy:</strong> آواز سے مکمل علاج سنیں</span>
+                    </div>
+                </div>
+                <button class="audio-play-btn-large" style="padding: 8px 14px; font-size: 12px;" onclick="voiceUI.speakHowItWorksGuide()">
+                    <span>🔊</span> Listen How It Works (سنیں یہ کیسے کام کرتا ہے)
+                </button>
+            </div>
+
+            <!-- Automatic Location & Live Map Card (خود کار لوکیشن: نقشہ اور GPS خود شہر اور ٹاؤن بتائے گا) -->
+            <div class="card" style="margin-bottom: 20px; border-left: 4px solid #10b981;">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <span class="status-dot" style="background: #10b981; width: 12px; height: 12px;"></span>
+                        <strong style="color: #34d399; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px;">
+                            📍 Auto-Detected Live Location (خود کار لوکیشن بذریعہ نقشہ و سیٹلائٹ)
+                        </strong>
+                    </div>
+                    <button class="farmer-btn-large" style="width: auto; padding: 6px 14px; font-size: 11px; background: #0284c7;" onclick="AgriApp.autoDetectLocation(true)">
+                        🔄 Re-Scan My Exact Town & City
+                    </button>
+                </div>
+
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-bottom: 14px; background: rgba(0,0,0,0.3); padding: 14px; border-radius: 10px; border: 1px solid var(--border);">
+                    <div>
+                        <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase;">Aap Ka Mojooda Shehar Aur Town (Auto-Detected):</div>
+                        <div id="auto-detected-town-city" style="font-size: 18px; font-weight: 800; color: #fff; margin-top: 4px;">
+                            Town: <span style="color:#a7f3d0;">Scanning...</span> | City: <span style="color:#34d399;">Detecting...</span>
+                        </div>
+                        <div id="auto-detected-coords" style="font-size: 12px; color: #38bdf8; font-family: monospace; margin-top: 4px;">
+                            GPS Satellites Scanning Coordinates...
+                        </div>
+                    </div>
+                    <div>
+                        <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase;">Qareebi Bimari Ka Khatra (Outbreak Proximity Radar):</div>
+                        <div id="auto-outbreak-radar-status" style="font-size: 14px; font-weight: bold; color: #86efac; margin-top: 4px;">
+                            Calculating distance from agricultural disease clusters...
+                        </div>
+                        <div style="font-size: 11px; color: #94a3b8; margin-top: 4px;">
+                            Aap ko city batane ki zaroorat nahi, GPS aur Map ne khud aap ka ilaaqa dhoond liya hai.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Live Map Embedded Directly: Centered on User's Detected Location -->
+                <div>
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                        <span style="font-size: 12px; color: #cbd5e1; font-weight: 600;">
+                            🗺️ Live OpenStreetMap (Aap Is Blue Marker Par Maujood Hain):
+                        </span>
+                        <span style="font-size: 11px; color: #10b981;">● Live GPS Telemetry Active</span>
+                    </div>
+                    <div id="farmer-live-location-map" style="height: 230px; width: 100%; border-radius: 8px; border: 1px solid var(--border);"></div>
+                </div>
+            </div>
+
+            <div class="grid-2">
+                
+                <!-- Left: Crop Leaf Scanner & Voice UI -->
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">
+                            <span>📸</span> Crop Leaf Scanner
+                        </div>
+                        <!-- Language Switcher Pills -->
+                        <div class="lang-selector-group">
+                            <button class="lang-pill-btn active" data-lang="ur" onclick="voiceUI.setDialect('ur')">
+                                🇵🇰 اردو
+                            </button>
+                            <button class="lang-pill-btn" data-lang="en" onclick="voiceUI.setDialect('en')">
+                                🇬🇧 English
+                            </button>
+                            <button class="lang-pill-btn" data-lang="pa" onclick="voiceUI.setDialect('pa')">
+                                🌾 پنجابی
+                            </button>
+                            <button class="lang-pill-btn" data-lang="sk" onclick="voiceUI.setDialect('sk')">
+                                🌱 سرائیکی
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Voice Query Bar with Active Microphone State -->
+                    <div style="display: flex; gap: 10px; margin-bottom: 12px;">
+                        <button id="farmer-voice-mic-btn" class="farmer-btn-large" style="flex: 1; padding: 14px;" onclick="voiceUI.startListening()">
+                            <span id="farmer-voice-mic-text">🎙️ 1-Tap Voice Query (بول کر پوچھیں)</span>
+                        </button>
+                        <div id="voice-wave-anim" class="voice-wave-container" style="display: none; align-items: center; justify-content: center; background: rgba(0,0,0,0.4); padding: 0 10px; border-radius: 8px;">
+                            <div class="voice-wave-bar"></div>
+                            <div class="voice-wave-bar"></div>
+                            <div class="voice-wave-bar"></div>
+                            <div class="voice-wave-bar"></div>
+                            <div class="voice-wave-bar"></div>
+                        </div>
+                    </div>
+
+                    <!-- Quick Voice Queries Pills -->
+                    <div style="display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 12px; font-size: 11px;">
+                        <span style="color: #94a3b8; align-self: center; white-space: nowrap;">Common Queries:</span>
+                        <button class="btn-secondary" style="padding: 3px 8px; font-size: 11px; white-space: nowrap;" onclick="voiceUI.handleVoiceIntent('کپاس کے پتے مڑ رہے ہیں')">
+                            🌿 کپاس پتہ مروڑ
+                        </button>
+                        <button class="btn-secondary" style="padding: 3px 8px; font-size: 11px; white-space: nowrap;" onclick="voiceUI.handleVoiceIntent('گندم پر پیلی کنگی کا اسپرے بتائیں')">
+                            🌾 گندم پیلی کنگی
+                        </button>
+                        <button class="btn-secondary" style="padding: 3px 8px; font-size: 11px; white-space: nowrap;" onclick="voiceUI.handleVoiceIntent('آم کے پتوں پر کالے دھبے')">
+                            🥭 آم اینتھراکنوز
+                        </button>
+                    </div>
+
+                    <div id="voice-query-display" style="display: none; background: rgba(16,185,129,0.15); border: 1px solid #10b981; padding: 10px 14px; border-radius: 8px; font-size: 13px; color: #a7f3d0; margin-bottom: 16px;"></div>
+
+                    <!-- Google Lens / Smart AI Leaf Scanner Box -->
+                    <div id="lens-scanner-container" class="lens-scanner-container">
+                        <!-- Holographic Targeting Corners -->
+                        <div class="lens-corner tl"></div>
+                        <div class="lens-corner tr"></div>
+                        <div class="lens-corner bl"></div>
+                        <div class="lens-corner br"></div>
+
+                        <!-- Animated Laser Scanning Beam -->
+                        <div class="lens-laser-beam"></div>
+
+                        <!-- Real Leaf Image Preview -->
+                        <img id="farmer-leaf-preview" src="/static/img/cotton_curl.jpg" alt="Leaf Sample" style="max-height: 230px; max-width: 100%; border-radius: 8px; object-fit: contain; box-shadow: 0 4px 14px rgba(0,0,0,0.5);">
+
+                        <!-- Live Status Ticker -->
+                        <div id="lens-scan-status" class="lens-status-badge">
+                            <span>🔍</span> Google Gemini Vision AI: پتے کا مکمل اسکین اور معائنہ
+                        </div>
+
+                        <input type="file" id="farmer-file-input" accept="image/*" style="display: none;" onchange="AgriApp.handleFileUpload(event)">
+                        <input type="hidden" id="selected-crop-hint" value="Cotton">
+                        <input type="hidden" id="selected-leaf-filename" value="cotton_curl.jpg">
+                    </div>
+
+                    <!-- Upload & Camera Trigger Bar -->
+                    <div style="margin-top: 14px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 8px;">
+                            <span class="form-label" style="margin: 0;">نمونہ منتخب کریں یا اپنی تصویر لگائیں:</span>
+                            <div style="display: flex; gap: 6px;">
+                                <button class="btn-secondary" style="padding: 5px 12px; font-size: 11px; background:#065f46; color:#a7f3d0; border-color:#10b981;" onclick="document.getElementById('farmer-file-input').click()">
+                                    📸 نئی تصویر لیں / اپلوڈ کریں
+                                </button>
+                                <button class="btn-secondary" style="padding: 5px 10px; font-size: 11px;" onclick="AgriApp.triggerScannerOnCurrent()">
+                                    🔍 دوبارہ اسکین کریں
+                                </button>
+                            </div>
+                        </div>
+                        <div class="sample-leaf-row">
+                            <div class="sample-leaf-thumb active" onclick="AgriApp.selectSampleLeaf(this, 'cotton_curl.jpg', 'Cotton')">
+                                <img src="/static/img/cotton_curl.jpg" alt="Cotton">
+                                <span>کپاس پتہ مروڑ</span>
+                            </div>
+                            <div class="sample-leaf-thumb" onclick="AgriApp.selectSampleLeaf(this, 'wheat_rust.jpg', 'Wheat')">
+                                <img src="/static/img/wheat_rust.jpg" alt="Wheat">
+                                <span>گندم زرد کنگی</span>
+                            </div>
+                            <div class="sample-leaf-thumb" onclick="AgriApp.selectSampleLeaf(this, 'mango_anth.jpg', 'Mango')">
+                                <img src="/static/img/mango_anth.jpg" alt="Mango">
+                                <span>آم اینتھراکنوز</span>
+                            </div>
+                            <div class="sample-leaf-thumb" onclick="AgriApp.selectSampleLeaf(this, 'tomato_blight.jpg', 'Tomato')">
+                                <img src="/static/img/tomato_blight.jpg" alt="Tomato">
+                                <span>ٹماٹر جھلساؤ</span>
+                            </div>
+                            <div class="sample-leaf-thumb" style="border-color:#10b981;" onclick="AgriApp.selectSampleLeaf(this, 'healthy_leaf.jpg', 'Multiple')">
+                                <img src="/static/img/healthy_leaf.jpg" alt="Healthy">
+                                <span style="color:#a7f3d0; font-weight:bold;">🟢 تندرست (محفوظ)</span>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Right: Instant Edge Diagnosis & Voice Prescription -->
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">
+                            <span>🩺</span> Edge Diagnostic Results & Remedies
+                        </div>
+                        <span class="status-badge online" style="background:#065f46; color:#a7f3d0;">
+                            3-sec Instant Diagnosis
+                        </span>
+                    </div>
+
+                    <div id="diagnosis-result-container">
+                        <!-- Loaded dynamically via Edge AI engine -->
+                        <div style="text-align:center; padding: 40px 20px; color: #94a3b8;">
+                            <div class="status-dot" style="margin: 0 auto 12px; background: #10b981; width: 14px; height: 14px;"></div>
+                            <p>Analyzing leaf sample using quantized on-device MobileNetV3 / YOLOv8 engine...</p>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Humanity Food Rescue Bridge Section (FR-04) -->
+            <div id="humanity-rescue-section" class="card" style="margin-top: 24px;">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title" style="color: #38bdf8;">
+                            <span>🍲</span> Humanity Surplus Food Rescue Bridge (FR-04)
+                        </div>
+                        <p style="font-size: 12px; color: #94a3b8; margin-top: 4px;">
+                            Zero Food Waste: Connect farmers with unsold perishable harvest directly to nearby Dastarkhwans & NGOs.
+                        </p>
+                    </div>
+                    <span class="status-badge online" style="background: rgba(2, 132, 199, 0.2); color: #38bdf8; border: 1px solid rgba(2, 132, 199, 0.4);">
+                        Direct Charity Link
+                    </span>
+                </div>
+
+                <div class="grid-2">
+                    <!-- Post Surplus Harvest Form -->
+                    <form onsubmit="AgriApp.submitSurplusListing(event)" style="background: rgba(0,0,0,0.25); padding: 18px; border-radius: 10px; border: 1px solid var(--border);">
+                        <h4 style="color: #fff; margin-bottom: 12px; font-size: 14px;">📢 Post Surplus Harvest for Rescue</h4>
+                        
+                        <div class="form-group">
+                            <label class="form-label">Farmer / Grower Name</label>
+                            <input type="text" name="farmer_name" class="form-control" value="Muhammad Aslam" required>
+                        </div>
+
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                            <div class="form-group">
+                                <label class="form-label">Crop & Produce</label>
+                                <input type="text" name="crop_type" class="form-control" value="Fresh Tomatoes" required>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Estimated Weight (KG)</label>
+                                <input type="number" name="weight_kg" class="form-control" value="250" required>
+                            </div>
+                        </div>
+
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                            <div class="form-group">
+                                <label class="form-label">Perishable Expiry (Hours)</label>
+                                <input type="number" name="expiry_hours" class="form-control" value="24" required>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">District / Tehsil</label>
+                                <input type="text" name="district" class="form-control" value="Multan" required>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">Contact Phone (WhatsApp)</label>
+                            <input type="text" name="contact_phone" class="form-control" value="+92 300 1234567" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">Voice Note / Pickup Instructions</label>
+                            <textarea name="voice_note_text" class="form-control" rows="2">250 kg fresh ripe tomatoes ready for immediate pickup at farm gate.</textarea>
+                        </div>
+
+                        <button type="submit" class="farmer-btn-large" style="padding: 12px; background: #0284c7;">
+                            🚀 Broadcast to Local Dastarkhwans
+                        </button>
+                    </form>
+
+                    <!-- Active Surplus Listings -->
+                    <div>
+                        <h4 style="color: #fff; margin-bottom: 12px; font-size: 14px;">Active Charity Harvest Feed</h4>
+                        <div id="surplus-listings-grid" style="display: flex; flex-direction: column; gap: 12px; max-height: 400px; overflow-y: auto;">
+                            <!-- Populated dynamically -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ======================================================== -->
+        <!-- TAB 2: MODULE B - GOVERNMENT GIS & SUBSIDY PORTAL        -->
+        <!-- ======================================================== -->
+        <section id="tab-gov" class="tab-content">
+            
+            <!-- TOP NON-TECHNICAL DETAILED EXPLAINER BANNER (حکومتی پورٹل گائیڈ) -->
+            <div class="module-explainer-banner" id="guide-banner-gov" style="border-left-color: #38bdf8;">
+                <div class="explainer-header">
+                    <div class="explainer-title">
+                        <span style="font-size: 24px;">🏛️</span>
+                        <div>
+                            <h3 id="gov-guide-title">سرکاری زرعی افسران اور سبسڈی پورٹل گائیڈ (Government & Subsidy Guide)</h3>
+                            <span class="explainer-badge" style="border-color:#38bdf8; color:#38bdf8; background:rgba(56,189,248,0.15);">حکومتی افسران و پالیسی ساز گائیڈ</span>
+                        </div>
+                    </div>
+                    <div class="explainer-controls">
+                        <button class="guide-lang-btn active" onclick="AgriApp.switchGuideLang('gov', 'ur')">🇵🇰 اردو</button>
+                        <button class="guide-lang-btn" onclick="AgriApp.switchGuideLang('gov', 'ru')">🗣️ Roman Urdu</button>
+                        <button class="guide-lang-btn" onclick="AgriApp.switchGuideLang('gov', 'en')">🇬🇧 English</button>
+                        <button class="guide-audio-btn" onclick="AgriApp.speakGuideAudio('gov')">🔊 سنیں (Listen)</button>
+                    </div>
+                </div>
+                <div class="explainer-cards-grid" id="gov-guide-content">
+                    <!-- Rendered dynamically by switchGuideLang -->
+                </div>
+            </div>
+
+            <!-- Outbreak Early Warning Trigger Banner (FR-05) -->
+            <div id="gis-outbreak-alert-box" class="outbreak-alert-banner" style="display: none;"></div>
+
+            <!-- Stats Header -->
+            <div class="grid-4" style="margin-bottom: 20px;">
+                <div class="barter-pill">
+                    <div class="val" id="stat-total-scans">28</div>
+                    <div class="lbl">GPS Scans Logged</div>
+                </div>
+                <div class="barter-pill">
+                    <div class="val" id="stat-active-outbreaks" style="color: #ef4444;">1</div>
+                    <div class="lbl">Active Outbreak Zones</div>
+                </div>
+                <div class="barter-pill">
+                    <div class="val" style="color: #34d399;">Rs. 32.5M</div>
+                    <div class="lbl">Survey Costs Saved</div>
+                </div>
+                <div class="barter-pill">
+                    <div class="val" style="color: #38bdf8;">100% PostGIS</div>
+                    <div class="lbl">Zero Map Licensing Fees</div>
+                </div>
+            </div>
+
+            <div class="grid-2">
+                <!-- Left: OpenStreetMap Leaflet GIS Map -->
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">
+                            <span>🗺️</span> OpenStreetMap Real-Time GIS Telemetry (FR-05)
+                        </div>
+                        <div style="display: flex; gap: 8px;">
+                            <select id="gis-district-filter" class="form-control" style="width: auto; padding: 4px 10px; font-size: 12px;" onchange="AgriMap.currentDistrict = this.value; AgriMap.refreshTelemetry();">
+                                <option value="All">All Districts</option>
+                                <option value="Multan" selected>Multan</option>
+                                <option value="Khanewal">Khanewal</option>
+                                <option value="Rahim Yar Khan">Rahim Yar Khan</option>
+                                <option value="Faisalabad">Faisalabad</option>
+                            </select>
+                            <button class="btn-secondary" style="padding: 4px 10px; font-size: 11px;" onclick="AgriMap.refreshTelemetry()">
+                                🔄 Refresh
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Interactive Map Container -->
+                    <div id="leaflet-map"></div>
+
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 12px; font-size: 11px; color: #94a3b8;">
+                        <div style="display: flex; gap: 14px;">
+                            <span style="display: flex; align-items: center; gap: 4px;">
+                                <span style="width: 10px; height: 10px; border-radius: 50%; background: #ef4444; display: inline-block;"></span> Critical (CLCuV / Rust)
+                            </span>
+                            <span style="display: flex; align-items: center; gap: 4px;">
+                                <span style="width: 10px; height: 10px; border-radius: 50%; background: #f59e0b; display: inline-block;"></span> Moderate (Anthracnose)
+                            </span>
+                            <span style="display: flex; align-items: center; gap: 4px;">
+                                <span style="width: 10px; height: 10px; border-radius: 50%; background: #10b981; display: inline-block;"></span> Healthy Crop
+                            </span>
+                        </div>
+                        <span>Rule: ≥15 farms in 5km = Outbreak Alert</span>
+                    </div>
+                </div>
+
+                <!-- Right: Subsidy Verification Engine (FR-06) -->
+                <div class="card" id="subsidy-verification-card">
+                    <div class="card-header">
+                        <div class="card-title">
+                            <span>📜</span> Tamper-Proof Subsidy Verification (FR-06)
+                        </div>
+                        <span class="status-badge online">SHA-256 Token Engine</span>
+                    </div>
+
+                    <p style="font-size: 13px; color: #cbd5e1; margin-bottom: 16px;">
+                        Cross-verifies farmer land parcel coordinates with historical crop scan logs to generate 
+                        tamper-proof digital subsidy eligibility tokens, eliminating ghost beneficiaries and middleman leakage.
+                    </p>
+
+                    <form onsubmit="AgriApp.verifyFarmerSubsidy(event)">
+                        <div class="form-group">
+                            <label class="form-label">Beneficiary Farmer Name</label>
+                            <input type="text" id="subsidy-farmer-name" name="farmer_name" class="form-control" value="Muhammad Aslam" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">Digital Land Record Parcel ID (Khasra/Khewat)</label>
+                            <input type="text" id="subsidy-parcel-id" name="parcel_id" class="form-control" value="KHEWAT-8842/KHASRA-104" required>
+                        </div>
+
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                            <div class="form-group">
+                                <label class="form-label">Land Latitude (GPS)</label>
+                                <input type="number" step="0.0001" id="subsidy-land-lat" name="land_lat" class="form-control" value="30.1984" required>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Land Longitude (GPS)</label>
+                                <input type="number" step="0.0001" id="subsidy-land-lng" name="land_lng" class="form-control" value="71.4687" required>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">Requested Subsidy Type</label>
+                            <select name="subsidy_type" class="form-control">
+                                <option value="Emergency Outbreak Fertilizer Relief (DAP/Potash)">Emergency Outbreak Fertilizer Relief (DAP/Potash)</option>
+                                <option value="Targeted Whitefly Vector Control Pesticide Voucher">Targeted Whitefly Vector Control Pesticide Voucher</option>
+                                <option value="Certified Disease-Resistant Seed Replacement">Certified Disease-Resistant Seed Replacement</option>
+                            </select>
+                        </div>
+
+                        <button type="submit" class="farmer-btn-large" style="padding: 12px;">
+                            🔍 Cross-Verify Scans & Issue Cryptographic Token
+                        </button>
+                    </form>
+
+                    <!-- Verification Voucher Result Box -->
+                    <div id="subsidy-result-box" style="display: none;"></div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- ======================================================== -->
+        <!-- TAB 3: MODULE C - STUDENT AI LAB & DATASET HUB           -->
+        <!-- ======================================================== -->
+        <section id="tab-student" class="tab-content">
+
+            <!-- TOP NON-TECHNICAL DETAILED EXPLAINER BANNER (طلبہ و ریسرچ گائیڈ) -->
+            <div class="module-explainer-banner" id="guide-banner-student" style="border-left-color: #a855f7;">
+                <div class="explainer-header">
+                    <div class="explainer-title">
+                        <span style="font-size: 24px;">🎓</span>
+                        <div>
+                            <h3 id="student-guide-title">طالب علم اور زرعی محققین اے آئی لیب گائیڈ (Student AI Lab Guide)</h3>
+                            <span class="explainer-badge" style="border-color:#a855f7; color:#d8b4fe; background:rgba(168,85,247,0.15);">یونیورسٹی طلبہ و ریسرچرز گائیڈ</span>
+                        </div>
+                    </div>
+                    <div class="explainer-controls">
+                        <button class="guide-lang-btn active" onclick="AgriApp.switchGuideLang('student', 'ur')">🇵🇰 اردو</button>
+                        <button class="guide-lang-btn" onclick="AgriApp.switchGuideLang('student', 'ru')">🗣️ Roman Urdu</button>
+                        <button class="guide-lang-btn" onclick="AgriApp.switchGuideLang('student', 'en')">🇬🇧 English</button>
+                        <button class="guide-audio-btn" onclick="AgriApp.speakGuideAudio('student')">🔊 سنیں (Listen)</button>
+                    </div>
+                </div>
+                <div class="explainer-cards-grid" id="student-guide-content">
+                    <!-- Rendered dynamically by switchGuideLang -->
+                </div>
+            </div>
+
+            <div class="card" style="margin-bottom: 24px;">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">
+                            <span>📦</span> Anonymized Open Agricultural Datasets (FR-07)
+                        </div>
+                        <p style="font-size: 12px; color: #94a3b8; margin-top: 4px;">
+                            Automated PII scrubbing (EXIF stripped) & 1km spatial grid fuzzing protects farm ownership while enabling university research.
+                        </p>
+                    </div>
+                    <span class="status-badge online">100% Free Open Data</span>
+                </div>
+
+                <div id="student-datasets-container" class="grid-3">
+                    <!-- Populated dynamically with Cotton, Wheat, Mango datasets -->
+                </div>
+            </div>
+
+            <!-- Auto-Model Evaluator Sandbox (FR-08) -->
+            <div class="grid-2">
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">
+                            <span>🧪</span> Auto-Model Evaluator Sandbox (FR-08)
+                        </div>
+                        <span class="status-badge online">Baseline: F1 ≥ 91%</span>
+                    </div>
+
+                    <p style="font-size: 13px; color: #cbd5e1; margin-bottom: 16px;">
+                        Upload trained quantized models (.tflite, .onnx, or .pt). The automated pipeline benchmarks 
+                        against a holdout validation dataset and calculates F1-score, Precision, and Latency.
+                    </p>
+
+                    <form onsubmit="AgriApp.submitModelForEvaluation(event)">
+                        <div class="form-group">
+                            <label class="form-label">Student Contributor Name & Roll No</label>
+                            <input type="text" name="student_name" class="form-control" value="Ayesha Malik (BSCS-2022-48)" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">University / Department</label>
+                            <input type="text" name="university" class="form-control" value="UET Taxila - Dept of Computer Science" required>
+                        </div>
+
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                            <div class="form-group">
+                                <label class="form-label">Model Architecture Name</label>
+                                <input type="text" name="model_name" class="form-control" value="AgriNet-MobileNetV3-Quantized" required>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Framework</label>
+                                <select name="framework" class="form-control">
+                                    <option value="TFLite (INT8)">TFLite (INT8)</option>
+                                    <option value="ONNX Runtime">ONNX Runtime</option>
+                                    <option value="PyTorch Mobile">PyTorch Mobile</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">Target Crop Pathologies</label>
+                            <input type="text" name="target_crop" class="form-control" value="Cotton CLCuV & Wheat Rust" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">Model Weight File (.tflite / .onnx)</label>
+                            <input type="file" class="form-control" accept=".tflite,.onnx,.pt,.bin">
+                        </div>
+
+                        <button type="submit" class="farmer-btn-large" style="padding: 12px; background: #059669;">
+                            ⚡ Run Benchmark Evaluation & Request Certificate
+                        </button>
+                    </form>
+
+                    <div id="model-eval-result-box" style="display: none; margin-top: 16px;"></div>
+                </div>
+
+                <!-- Verified Benchmarked Models Table -->
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">
+                            <span>🏆</span> Verified Student Models Registry
+                        </div>
+                        <span class="status-badge online">Academic Credits Active</span>
+                    </div>
+
+                    <table class="custom-table">
+                        <thead>
+                            <tr>
+                                <th>Model & Type</th>
+                                <th>Student & University</th>
+                                <th>F1 Score</th>
+                                <th>Latency</th>
+                                <th>Status</th>
+                                <th>Cert Hash</th>
+                            </tr>
+                        </thead>
+                        <tbody id="benchmarked-models-tbody">
+                            <!-- Populated dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ======================================================== -->
+        <!-- TAB 4: MODULE D - FREELANCER ZERO-COST API GATEWAY       -->
+        <!-- ======================================================== -->
+        <section id="tab-dev" class="tab-content">
+
+            <!-- TOP NON-TECHNICAL DETAILED EXPLAINER BANNER (ڈویلپرز و فری لانسرز گائیڈ) -->
+            <div class="module-explainer-banner" id="guide-banner-dev" style="border-left-color: #f59e0b;">
+                <div class="explainer-header">
+                    <div class="explainer-title">
+                        <span style="font-size: 24px;">💻</span>
+                        <div>
+                            <h3 id="dev-guide-title">فری لانسر اور سافٹ ویئر ڈویلپر پورٹل گائیڈ (Freelancer & Developer Guide)</h3>
+                            <span class="explainer-badge" style="border-color:#f59e0b; color:#fde68a; background:rgba(245,158,11,0.15);">آئی ٹی پروفیشنلز و ڈویلپرز گائیڈ</span>
+                        </div>
+                    </div>
+                    <div class="explainer-controls">
+                        <button class="guide-lang-btn active" onclick="AgriApp.switchGuideLang('dev', 'ur')">🇵🇰 اردو</button>
+                        <button class="guide-lang-btn" onclick="AgriApp.switchGuideLang('dev', 'ru')">🗣️ Roman Urdu</button>
+                        <button class="guide-lang-btn" onclick="AgriApp.switchGuideLang('dev', 'en')">🇬🇧 English</button>
+                        <button class="guide-audio-btn" onclick="AgriApp.speakGuideAudio('dev')">🔊 سنیں (Listen)</button>
+                    </div>
+                </div>
+                <div class="explainer-cards-grid" id="dev-guide-content">
+                    <!-- Rendered dynamically by switchGuideLang -->
+                </div>
+            </div>
+
+            <!-- Barter Sustainability Explanation -->
+            <div class="card" style="margin-bottom: 24px; border-left: 4px solid #f59e0b;">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+                    <div>
+                        <h3 style="color: #fbbf24; margin-bottom: 4px; font-size: 16px;">
+                            🤝 Barter Sustainability Rule (How Freelancers Save Money & Give Back)
+                        </h3>
+                        <p style="font-size: 13px; color: #cbd5e1; max-width: 900px;">
+                            Freelancers pay <strong>Rs. 0</strong> to use community APIs and code boilerplates. To keep the ecosystem self-sustaining 
+                            without financial fees, freelancers who exceed <strong>10,000 monthly API calls</strong> simply contribute back one open-source 
+                            UI component, documentation translation, or peer code review for a student's submission.
+                        </p>
+                    </div>
+                    <a href="/docs" target="_blank" class="farmer-btn-large" style="width: auto; padding: 10px 18px; font-size: 13px; text-decoration: none;">
+                        📖 Open Interactive Swagger UI
+                    </a>
+                </div>
+            </div>
+
+            <div class="grid-2">
+                <!-- Generate Scoped API Key Form -->
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">
+                            <span>🔑</span> Generate Free Scoped API Key (FR-09)
+                        </div>
+                        <span class="status-badge online">Instant Provisioning</span>
+                    </div>
+
+                    <form onsubmit="AgriApp.generateApiKey(event)">
+                        <div class="form-group">
+                            <label class="form-label">Developer / Freelancer Name</label>
+                            <input type="text" name="freelancer_name" class="form-control" value="Zeeshan Arshad" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">Client / App Project Name</label>
+                            <input type="text" name="company_app_name" class="form-control" value="KisanDost Mobile Suite" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">Permitted Microservice Scopes</label>
+                            <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #cbd5e1;">
+                                <label><input type="checkbox" checked disabled> crop_ai:classify (Leaf Disease Detection)</label>
+                                <label><input type="checkbox" checked disabled> gis:outbreak_data (Outbreak Telemetry Heatmaps)</label>
+                                <label><input type="checkbox" checked disabled> weather:agri_indices (Soil Moisture & Spore Risk)</label>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="farmer-btn-large" style="padding: 12px;">
+                            ✨ Generate Free Production API Key
+                        </button>
+                    </form>
+
+                    <!-- Active Developer Keys -->
+                    <div style="margin-top: 20px;">
+                        <h4 style="color: #fff; font-size: 13px; margin-bottom: 8px;">Active Developer Keys & Quota Meter</h4>
+                        <table class="custom-table">
+                            <thead>
+                                <tr>
+                                    <th>App / Freelancer</th>
+                                    <th>API Key</th>
+                                    <th>Monthly Quota</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="freelancer-keys-tbody">
+                                <!-- Populated dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Live API Tester & Code Boilerplates -->
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">
+                            <span>⚡</span> Live Microservice Playground
+                        </div>
+                        <div style="display: flex; gap: 6px;">
+                            <button class="btn-secondary" style="padding: 4px 8px; font-size: 11px;" onclick="AgriApp.testApiEndpoint('classify')">
+                                Leaf AI
+                            </button>
+                            <button class="btn-secondary" style="padding: 4px 8px; font-size: 11px;" onclick="AgriApp.testApiEndpoint('telemetry')">
+                                GIS Outbreak
+                            </button>
+                            <button class="btn-secondary" style="padding: 4px 8px; font-size: 11px;" onclick="AgriApp.testApiEndpoint('weather')">
+                                Weather & Soil
+                            </button>
+                            <button class="btn-secondary" style="padding: 4px 8px; font-size: 11px;" onclick="AgriApp.testApiEndpoint('tehsil')">
+                                Tehsil GIS
+                            </button>
+                        </div>
+                    </div>
+
+                    <div style="margin-bottom: 12px;">
+                        <span class="form-label">Live API Response Output:</span>
+                        <pre id="api-playground-output" class="code-box" style="height: 180px; overflow-y: auto;">Click any endpoint button above to test zero-cost microservices in real-time...</pre>
+                    </div>
+
+                    <!-- 1-Click Code Snippets -->
+                    <div>
+                        <span class="form-label">1-Click SDK Boilerplates (React / Flutter / Python):</span>
+                        <div class="code-box" style="height: 160px; overflow-y: auto;">
+// React.js / Flutter 1-Click Integration:
+import { AgriPulseClient } from '@agripulse/sdk';
+
+const agp = new AgriPulseClient({ apiKey: 'agp_live_...' });
+const result = await agp.classifyLeaf({ image: fileBlob });
+console.log('Detected Pathogen:', result.disease_name);
+console.log('Organic Remedy:', result.organic_remedy);
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer>
+        <p>
+            <strong>AgriPulse AI</strong> — National Open-Source Smart Agriculture, Subsidy & Developer Ecosystem | Document ID: <code>FYP-SRS-2026-AP01</code>
+        </p>
+        <p style="margin-top: 4px; color: #64748b;">
+            Zero Cloud GPU Cost • Free OpenStreetMap + PostGIS Vector Tiles • Quantized Edge AI MobileNetV3 • Self-Sustaining Barter Architecture
+        </p>
+    </footer>
+
+    <!-- Leaflet JS for OpenStreetMap -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <script src="/static/js/offline_db.js"></script>
+    <script src="/static/js/voice_ui.js"></script>
+    <script src="/static/js/gis_map.js"></script>
+    <script src="/static/js/app.js"></script>
+
+</body>
+</html>
+
