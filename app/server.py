@@ -1,768 +1,608 @@
 """
-AgriPulse AI - Core High-Speed Backend Server & Microservices API Gateway
-Fulfills:
-- Tier 2: FastAPI / Core Backend with REST API routing & SQLite/PostGIS schema
-- Tier 4: Gov GIS Telemetry, Outbreak Engine (15+ farms in 5km), Subsidy Token Engine, Freelancer Gateway
-- OpenAPI Specification & Swagger UI
+AgriPulse AI - National Smart Agriculture & Subsidy Ecosystem (Streamlit Cloud Edition)
+Integrates Edge AI Crop Doctor, Urdu Voice UI, Gov GIS Outbreak Telemetry,
+Humanity Surplus Food Rescue, Subsidy Token Verification, Student Benchmark Hub & API Gateway.
 """
 
+import hashlib
+import json
+import math
 import os
 import sys
-import json
-import uuid
 import time
-import math
-import hashlib
-import mimetypes
-import urllib.parse
-from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+import uuid
 from datetime import datetime, timedelta
 
-from database import get_connection, init_db
-from ai_engine import ai_engine, DISEASE_KNOWLEDGE_BASE
-from voice_engine import voice_engine
+import pandas as pd
+import streamlit as st
 
-STATIC_DIR = os.path.join(os.path.dirname(__file__), 'static')
+# Ensure current directory is in path for imports
+CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
+if CURRENT_DIR not in sys.path:
+    sys.path.insert(0, CURRENT_DIR)
+
+# Sync Streamlit Cloud Secrets into os.environ before loading AI Engine
+try:
+    for k, v in st.secrets.items():
+        if isinstance(v, (str, int, float)) and k not in os.environ:
+            os.environ[k] = str(v)
+except Exception:
+    pass
+
+from ai_engine import DISEASE_KNOWLEDGE_BASE, ai_engine
+from database import get_connection, init_db
+
+try:
+    from voice_engine import voice_engine
+except Exception:
+    voice_engine = None
+
+# --- Page Config ---
+st.set_page_config(
+    page_title="AgriPulse AI - Smart Agriculture & GovTech Portal",
+    page_icon="🌾",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
+
+# --- Custom Emerald AgriTech Styling ---
+st.markdown(
+    """
+    <style>
+    .stApp {
+        background-color: #071318;
+        color: #f0fdf4;
+    }
+    section[data-testid="stSidebar"] {
+        background-color: #0b1d24;
+        border-right: 1px solid #134e4a;
+    }
+    .hero-banner {
+        background: linear-gradient(135deg, #064e3b 0%, #0f172a 100%);
+        border: 1px solid #10b981;
+        border-radius: 12px;
+        padding: 18px 22px;
+        margin-bottom: 16px;
+    }
+    .metric-box {
+        background-color: #0f242c;
+        border: 1px solid #115e59;
+        border-radius: 10px;
+        padding: 14px;
+        text-align: center;
+    }
+    .metric-label {
+        color: #99f6e4;
+        font-size: 0.78rem;
+        font-weight: 700;
+        text-transform: uppercase;
+    }
+    .metric-value {
+        color: #34d399;
+        font-size: 1.5rem;
+        font-weight: 800;
+        margin-top: 4px;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+
+@st.cache_resource
+def setup_database():
+    init_db()
+    return True
+
+
+setup_database()
+
 
 def haversine_distance(lat1, lon1, lat2, lon2):
     """Calculates great-circle distance in kilometers."""
     R = 6371.0
     dlat = math.radians(lat2 - lat1)
     dlon = math.radians(lon2 - lon1)
-    a = (math.sin(dlat / 2.0) ** 2 +
-         math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) *
-         math.sin(dlon / 2.0) ** 2)
+    a = (
+        math.sin(dlat / 2.0) ** 2
+        + math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) * math.sin(dlon / 2.0) ** 2
+    )
     c = 2.0 * math.atan2(math.sqrt(a), math.sqrt(1.0 - a))
     return R * c
 
-class AgriPulseHandler(BaseHTTPRequestHandler):
-    server_version = "AgriPulse-FastAPI-Core/2.4"
 
-    def do_OPTIONS(self):
-        self.send_response(200)
-        self.send_header('Access-Control-Allow-Origin', '*')
-        self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS, PUT, DELETE')
-        self.send_header('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-API-Key')
-        self.end_headers()
+# =========================================================
+# SIDEBAR: SYSTEM TELEMETRY & QUICK NAVIGATION
+# =========================================================
+with st.sidebar:
+    st.markdown("## 🌾 AgriPulse AI")
+    st.caption("National Smart Agriculture & Subsidy Ecosystem")
 
-    def send_json(self, data, status=200):
-        body = json.dumps(data, indent=2, default=str).encode('utf-8')
-        self.send_response(status)
-        self.send_header('Content-Type', 'application/json; charset=utf-8')
-        self.send_header('Content-Length', str(len(body)))
-        self.send_header('Access-Control-Allow-Origin', '*')
-        self.send_header('Cache-Control', 'no-cache, no-store, must-revalidate')
-        self.end_headers()
-        self.wfile.write(body)
+    gemini_linked = bool(getattr(getattr(ai_engine, "gemini", None), "enabled", False))
+    gemini_model = getattr(getattr(ai_engine, "gemini", None), "primary_model", "Edge CNN + Vision")
 
-    def read_json_body(self):
-        content_length = int(self.headers.get('Content-Length', 0))
-        if content_length == 0:
-            return {}
-        raw_body = self.rfile.read(content_length)
-        try:
-            return json.loads(raw_body.decode('utf-8'))
-        except Exception:
-            return {}
+    if gemini_linked:
+        st.success(f"🟢 Gemini Vision Linked\n\nModel: `{gemini_model}`")
+    else:
+        st.info("🟡 Edge AI Mode Active\n\n(Add `GEMINI_API_KEY` in Streamlit Secrets for Cloud Vision)")
 
-    def do_GET(self):
-        parsed = urllib.parse.urlparse(self.path)
-        path = parsed.path
-        query = urllib.parse.parse_qs(parsed.query)
+    st.divider()
+    st.markdown("### 📍 Default Field Telemetry")
+    user_district = st.selectbox(
+        "District",
+        ["Multan", "Bahawalpur", "Lodhran", "Vehari", "Khanewal", "Muzaffargarh", "Faisalabad"],
+    )
+    user_lat = st.number_input("Latitude", value=30.1984, format="%.4f")
+    user_lng = st.number_input("Longitude", value=71.4687, format="%.4f")
+    farmer_name_global = st.text_input("Farmer / Operator Name", value="Muhammad Muddassar")
 
-        # 1. API: Health Check
-        if path == '/api/health':
-            self.send_json({
-                "status": "online",
-                "service": "AgriPulse AI Core Micro-Modular Server",
-                "architecture": "4-Tier Decoupled Edge & GovTech",
-                "gemini_linked": bool(getattr(getattr(ai_engine, 'gemini', None), 'enabled', False)),
-                "gemini_model": getattr(getattr(ai_engine, 'gemini', None), 'primary_model', None),
-                "cost_to_run": "Rs. 0 (Free-tier Open Source)",
-                "timestamp": datetime.now().isoformat()
-            })
-            return
 
-        # 2. API: Leaf Disease Prescriptions / Voice UI (FR-02)
-        elif path == '/api/v1/voice/prescription':
-            disease_id = query.get('disease_id', ['clcuv_01'])[0]
-            dialect = query.get('dialect', ['ur'])[0]
-            prescription = voice_engine.get_audio_prescription(disease_id, dialect)
-            self.send_json(prescription)
-            return
+# =========================================================
+# HEADER & LIVE KPI METRICS
+# =========================================================
+st.markdown(
+    """
+    <div class="hero-banner">
+        <h2 style="margin:0; color:#ecfdf5;">🌾 AgriPulse AI: National Smart Agriculture & Subsidy Ecosystem</h2>
+        <p style="margin:6px 0 0; color:#a7f3d0; font-size:0.92rem;">
+            Edge AI Crop Diagnostics • Urdu Voice Prescriptions • Gov GIS Outbreak Engine • Humanity Food Rescue • Subsidy Tokens
+        </p>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
 
-        # 3. API: Voice Confirmation Chime
-        elif path == '/api/v1/voice/chime':
-            chime_bytes = voice_engine.generate_beeps_wav()
-            self.send_response(200)
-            self.send_header('Content-Type', 'audio/wav')
-            self.send_header('Content-Length', str(len(chime_bytes)))
-            self.send_header('Access-Control-Allow-Origin', '*')
-            self.end_headers()
-            self.wfile.write(chime_bytes)
-            return
+conn = get_connection()
+cur = conn.cursor()
+cur.execute("SELECT COUNT(*) FROM crop_scans")
+total_scans = cur.fetchone()[0]
+cur.execute("SELECT COUNT(*) FROM crop_scans WHERE severity IN ('Critical', 'Moderate')")
+severe_scans = cur.fetchone()[0]
+cur.execute("SELECT COALESCE(SUM(weight_kg), 0) FROM surplus_listings")
+total_surplus_kg = cur.fetchone()[0]
+cur.execute("SELECT COUNT(*) FROM api_keys")
+total_keys = cur.fetchone()[0]
+conn.close()
 
-        # 4. API: Crop Scans List
-        elif path == '/api/v1/scans':
-            conn = get_connection()
-            cur = conn.cursor()
-            district = query.get('district', [None])[0]
-            if district and district != 'All':
-                cur.execute('SELECT * FROM crop_scans WHERE district = ? ORDER BY created_at DESC', (district,))
-            else:
-                cur.execute('SELECT * FROM crop_scans ORDER BY created_at DESC')
-            rows = [dict(r) for r in cur.fetchall()]
-            conn.close()
-            self.send_json({"count": len(rows), "scans": rows})
-            return
+m1, m2, m3, m4 = st.columns(4)
+with m1:
+    st.markdown(
+        f'<div class="metric-box"><div class="metric-label">Total Crop Scans</div>'
+        f'<div class="metric-value">{total_scans}</div></div>',
+        unsafe_allow_html=True,
+    )
+with m2:
+    st.markdown(
+        f'<div class="metric-box"><div class="metric-label">Alert-Level Cases</div>'
+        f'<div class="metric-value" style="color:#fb7185;">{severe_scans}</div></div>',
+        unsafe_allow_html=True,
+    )
+with m3:
+    st.markdown(
+        f'<div class="metric-box"><div class="metric-label">Surplus Food Listed</div>'
+        f'<div class="metric-value" style="color:#fbbf24;">{total_surplus_kg:.0f} kg</div></div>',
+        unsafe_allow_html=True,
+    )
+with m4:
+    st.markdown(
+        f'<div class="metric-box"><div class="metric-label">Active Dev API Keys</div>'
+        f'<div class="metric-value" style="color:#38bdf8;">{total_keys}</div></div>',
+        unsafe_allow_html=True,
+    )
 
-        # 5. API: Government GIS Outbreak Telemetry (FR-05)
-        elif path == '/api/v1/gis/outbreak-telemetry':
-            conn = get_connection()
-            cur = conn.cursor()
-            cur.execute('SELECT * FROM crop_scans WHERE sync_status = "synced" ORDER BY created_at DESC')
-            scans = [dict(r) for r in cur.fetchall()]
-            conn.close()
+st.write("")
 
-            # Outbreak Cluster Detection:
-            # Trigger rule: 15+ farms reporting severe disease within 5km within 48h
-            now = datetime.now()
-            recent_severe = []
-            for s in scans:
-                try:
-                    s_time = datetime.strptime(s['created_at'], '%Y-%m-%d %H:%M:%S')
-                    diff_hours = (now - s_time).total_seconds() / 3600.0
-                except Exception:
-                    diff_hours = 12.0
+# =========================================================
+# MAIN NAVIGATION TABS
+# =========================================================
+tabs = st.tabs(
+    [
+        "🌿 Edge AI Crop Doctor",
+        "🗺️ Gov GIS Outbreak Map",
+        "🍲 Surplus Food Rescue",
+        "🏛️ Subsidy Token Engine",
+        "🎓 Student AI Hub",
+        "🔑 Developer API Gateway",
+    ]
+)
 
-                if diff_hours <= 48.0 and s['severity'] in ['Critical', 'Moderate']:
-                    recent_severe.append(s)
+# ---------------------------------------------------------
+# TAB 1: EDGE AI LEAF DISEASE DIAGNOSTICS & VOICE UI (FR-01, FR-02)
+# ---------------------------------------------------------
+with tabs[0]:
+    st.subheader("🌿 Universal Crop Doctor & Leaf Pathology Scanner")
+    col_in1, col_in2 = st.columns([2, 1])
 
-            outbreak_alerts = []
-            clusters_detected = []
-            checked = set()
+    with col_in1:
+        uploaded_leaf = st.file_uploader(
+            "Upload Crop Leaf Image (JPG, PNG, WEBP)",
+            type=["jpg", "jpeg", "png", "webp"],
+        )
+        symptom_query = st.text_input(
+            "Or describe leaf symptoms (English / Roman Urdu)",
+            placeholder="e.g., Yellow stripes on wheat leaves or curling cotton leaves...",
+        )
 
-            for i, s1 in enumerate(recent_severe):
-                if s1['id'] in checked:
-                    continue
-                nearby = [s1]
-                for j, s2 in enumerate(recent_severe):
-                    if i != j:
-                        dist = haversine_distance(s1['lat'], s1['lng'], s2['lat'], s2['lng'])
-                        if dist <= 5.0:  # 5 km radius
-                            nearby.append(s2)
+    with col_in2:
+        crop_hint = st.selectbox(
+            "Crop Type (Optional Hint)",
+            ["Auto-Detect", "Cotton", "Wheat", "Mango", "Rice", "Maize", "Tomato", "Potato"],
+        )
+        dialect = st.selectbox(
+            "Voice Prescription Language",
+            [("ur", "Urdu (اردو)"), ("pa", "Punjabi (پنجابی)"), ("en", "English")],
+            format_func=lambda x: x[1],
+        )[0]
 
-                if len(nearby) >= 15:  # Trigger Threshold: 15+ farms
-                    for item in nearby:
-                        checked.add(item['id'])
-                    alert = {
-                        "alert_id": f"ALT-OUTBREAK-{len(outbreak_alerts)+1:03d}",
-                        "district": s1['district'],
-                        "center_lat": s1['lat'],
-                        "center_lng": s1['lng'],
-                        "radius_km": 5.0,
-                        "farm_reports_count": len(nearby),
-                        "pathogen_id": s1['disease_id'],
-                        "disease_name": s1['disease_name'],
-                        "severity": "CRITICAL EMERGENCY OUTBREAK",
-                        "triggered_at": datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
-                        "action_required": "Deploy rapid extension scouting teams; pre-validate subsidized fungicide/pesticide vouchers for affected farmers.",
-                        "subsidy_pre_authorized": True
-                    }
-                    outbreak_alerts.append(alert)
-                    clusters_detected.append({
-                        "district": s1['district'],
-                        "center": [s1['lat'], s1['lng']],
-                        "radius_m": 5000,
-                        "farms": len(nearby)
-                    })
+    if uploaded_leaf is not None:
+        st.image(uploaded_leaf, caption=f"Uploaded Sample: {uploaded_leaf.name}", width=280)
 
-            # GeoJSON FeatureCollection for Leaflet
-            geojson_features = []
-            for s in scans:
-                geojson_features.append({
-                    "type": "Feature",
-                    "geometry": {
-                        "type": "Point",
-                        "coordinates": [s['lng'], s['lat']]
-                    },
-                    "properties": {
-                        "id": s['id'],
-                        "farmer": s['farmer_name'],
-                        "crop": s['crop_type'],
-                        "disease": s['disease_name'],
-                        "severity": s['severity'],
-                        "confidence": s['confidence'],
-                        "district": s['district'],
-                        "timestamp": s['created_at'],
-                        "remedy": s['organic_remedy']
-                    }
-                })
-
-            self.send_json({
-                "status": "success",
-                "outbreak_cluster_rule": ">=15 farms reporting critical pathogen within 5km radius in 48h",
-                "active_outbreaks_count": len(outbreak_alerts),
-                "outbreak_alerts": outbreak_alerts,
-                "clusters": clusters_detected,
-                "total_telemetry_points": len(scans),
-                "geojson": {
-                    "type": "FeatureCollection",
-                    "features": geojson_features
-                }
-            })
-            return
-
-        # 6. API: Humanity Surplus Food Rescue Listings (FR-04)
-        elif path == '/api/v1/surplus/list':
-            conn = get_connection()
-            cur = conn.cursor()
-            cur.execute('SELECT * FROM surplus_listings ORDER BY created_at DESC')
-            listings = [dict(r) for r in cur.fetchall()]
-            conn.close()
-            self.send_json({"count": len(listings), "listings": listings})
-            return
-
-        # 7. API: Student Datasets Hub (FR-07)
-        elif path == '/api/v1/student/datasets':
-            conn = get_connection()
-            cur = conn.cursor()
-            cur.execute('SELECT * FROM datasets_models ORDER BY created_at DESC')
-            models = [dict(r) for r in cur.fetchall()]
-            cur.execute('SELECT COUNT(*), crop_type FROM crop_scans GROUP BY crop_type')
-            crop_counts = {r[1]: r[0] for r in cur.fetchall()}
-            conn.close()
-
-            curated_datasets = [
-                {
-                    "dataset_id": "ds_cotton_clcuv_2026",
-                    "title": "National Cotton Leaf Curl Virus Dataset (Fuzzed & Scrubbed)",
-                    "samples_count": 2850 + crop_counts.get('Cotton', 0) * 15,
-                    "crops": ["Cotton (Gossypium hirsutum)"],
-                    "classes": ["CLCuV Symptoms", "Bacterial Blight", "Healthy Foliage"],
-                    "privacy": "EXIF stripped, GPS coordinates fuzzed to 1km radius",
-                    "license": "Open Data Commons / Academic Zero-Cost",
-                    "download_size_mb": "142 MB (ZIP)",
-                    "formats": ["JPEG 512x512", "YOLOv8 .txt labels", "COCO JSON"]
-                },
-                {
-                    "dataset_id": "ds_wheat_rust_2026",
-                    "title": "Indo-Gangetic Yellow Stripe Rust High-Resolution Field Corpus",
-                    "samples_count": 3420 + crop_counts.get('Wheat', 0) * 12,
-                    "crops": ["Wheat (Triticum aestivum)"],
-                    "classes": ["Stripe Rust Pustules", "Leaf Blight", "Healthy Leaves"],
-                    "privacy": "Anonymized, verified by Federal Agriculture Extension",
-                    "license": "CC BY-NC-SA 4.0",
-                    "download_size_mb": "198 MB (ZIP)",
-                    "formats": ["JPEG 640x640", "Pascal VOC XML", "TFLite Ready"]
-                },
-                {
-                    "dataset_id": "ds_mango_anth_2026",
-                    "title": "South Punjab Mango Anthracnose & Foliar Pathology Archive",
-                    "samples_count": 1640 + crop_counts.get('Mango', 0) * 8,
-                    "crops": ["Mango (Mangifera indica - Chaunsa/Sindhri)"],
-                    "classes": ["Anthracnose Lesions", "Powdery Mildew", "Healthy"],
-                    "privacy": "Full EXIF PII scrubbed",
-                    "license": "MIT Open Science",
-                    "download_size_mb": "95 MB (ZIP)",
-                    "formats": ["JPEG 512x512", "Roboflow JSON"]
-                }
-            ]
-
-            self.send_json({
-                "curated_datasets": curated_datasets,
-                "benchmarked_models": models
-            })
-            return
-
-        # 8. API: Freelancer API Keys & Gateway (FR-09)
-        elif path == '/api/v1/freelancer/keys':
-            conn = get_connection()
-            cur = conn.cursor()
-            cur.execute('SELECT * FROM api_keys ORDER BY created_at DESC')
-            keys = [dict(r) for r in cur.fetchall()]
-            conn.close()
-            for k in keys:
-                try:
-                    k['scopes'] = json.loads(k['scopes'])
-                except Exception:
-                    pass
-            self.send_json({"keys": keys, "barter_threshold": 10000})
-            return
-
-        # 9. API: Agro-Meteorological & Soil Indices (Microservice endpoint)
-        elif path == '/api/v1/weather-soil/aggregate':
-            lat = float(query.get('lat', [30.1984])[0])
-            lng = float(query.get('lng', [71.4687])[0])
-            # Zero-cost open agro-meteorological computation
-            self.send_json({
-                "query_coordinates": {"lat": lat, "lng": lng},
-                "agro_climate_zone": "Southern Irrigated Plains (Indus Basin)",
-                "temperature_celsius": 29.4,
-                "relative_humidity_pct": 68.0,
-                "soil_moisture_vol_pct": 24.5,
-                "leaf_wetness_index": 7.2,
-                "spore_germination_risk": "Elevated (Fungal Blight Incubation: 74%)",
-                "optimal_spray_window": "Tomorrow 06:00 AM - 09:30 AM (Wind < 6 km/h)",
-                "cached": True,
-                "latency_ms": 12.4
-            })
-            return
-
-        # 10. API: Tehsil Boundaries Microservice
-        elif path == '/api/v1/gis/tehsil-boundaries':
-            self.send_json({
-                "province": "Punjab",
-                "division": "Multan",
-                "tehsils": [
-                    {"name": "Multan City", "code": "PB-MUL-01", "cropland_acres": 84500, "dominant_crops": ["Cotton", "Mango", "Fodder"]},
-                    {"name": "Multan Saddar", "code": "PB-MUL-02", "cropland_acres": 142000, "dominant_crops": ["Wheat", "Cotton", "Maize"]},
-                    {"name": "Shujabad", "code": "PB-MUL-03", "cropland_acres": 195000, "dominant_crops": ["Mango Orchards", "Wheat"]},
-                    {"name": "Jalalpur Pirwala", "code": "PB-MUL-04", "cropland_acres": 160000, "dominant_crops": ["Cotton", "Wheat", "Canola"]}
-                ]
-            })
-            return
-
-        # 11. API Documentation: Interactive Swagger / OpenAPI Specs
-        elif path == '/api/v1/openapi.json':
-            self.serve_openapi_spec()
-            return
-        elif path == '/docs' or path == '/api/docs':
-            self.serve_swagger_ui()
-            return
-
-        # 12. Static Web Portal Serving
+    if st.button("🔬 Run AI Diagnosis", type="primary"):
+        if uploaded_leaf is None and not symptom_query.strip():
+            st.warning("Please upload a leaf photo or enter symptoms first.")
         else:
-            self.serve_static_file(path)
+            with st.spinner("Analyzing leaf pathology with Edge AI & Vision Engine..."):
+                img_bytes = uploaded_leaf.getvalue() if uploaded_leaf else None
+                fname = uploaded_leaf.name if uploaded_leaf else ""
+                hint = None if crop_hint == "Auto-Detect" else crop_hint
 
-    def do_POST(self):
-        parsed = urllib.parse.urlparse(self.path)
-        path = parsed.path
-        body = self.read_json_body()
+                prediction = ai_engine.predict(
+                    image_bytes=img_bytes,
+                    filename=fname,
+                    hint_crop=hint,
+                    query=symptom_query.strip(),
+                )
+                st.session_state["last_crop_prediction"] = prediction
 
-        # 1. API: Edge AI Leaf Disease Classification & Universal Crop Doctor (FR-01)
-        if path in ['/api/v1/diagnostic/classify', '/api/v1/diagnostic/search']:
-            hint_crop = body.get('crop_hint')
-            filename = body.get('filename', '')
-            query_text = body.get('query', '')
-            image_b64 = body.get('image_data') or body.get('image_base64')
+    if "last_crop_prediction" in st.session_state:
+        pred = st.session_state["last_crop_prediction"]
+        st.divider()
 
-            image_bytes = None
-            if image_b64:
-                try:
-                    if ',' in image_b64:
-                        image_b64 = image_b64.split(',', 1)[1]
-                    import base64
-                    image_bytes = base64.b64decode(image_b64)
-                except Exception as e:
-                    print('[Server] Base64 decode failed:', e)
+        disease_name = pred.get("disease_name") or pred.get("disease") or "Detected Crop Condition"
+        crop_detected = pred.get("crop_type") or pred.get("crop") or crop_hint
+        confidence = float(pred.get("confidence", 0.92))
+        if confidence <= 1.0:
+            confidence_pct = confidence * 100.0
+        else:
+            confidence_pct = confidence
+        severity = pred.get("severity", "Moderate")
+        organic = pred.get("organic_remedy", "Neem oil foliar spray (3ml/L) & field sanitation.")
+        chemical = pred.get("chemical_remedy", "Consult local agriculture extension officer for targeted fungicide.")
+        disease_id = pred.get("disease_id", "clcuv_01")
 
-            # If no uploaded base64, check if sample file exists locally on disk
-            if not image_bytes and filename:
-                local_path = os.path.join(STATIC_DIR, 'img', os.path.basename(filename))
-                if os.path.exists(local_path):
-                    try:
-                        with open(local_path, 'rb') as f:
-                            image_bytes = f.read()
-                    except Exception:
-                        pass
+        if severity == "Critical":
+            st.error(f"🚨 **{disease_name}** ({crop_detected}) — Severity: **{severity}** | Confidence: **{confidence_pct:.1f}%**")
+        elif severity == "Healthy":
+            st.success(f"✅ **{disease_name}** ({crop_detected}) — Confidence: **{confidence_pct:.1f}%**")
+        else:
+            st.warning(f"⚠️ **{disease_name}** ({crop_detected}) — Severity: **{severity}** | Confidence: **{confidence_pct:.1f}%**")
 
-            # Run inference via Edge AI engine with computer vision & Google Lens analyzer
-            prediction = ai_engine.predict(
-                image_bytes=image_bytes,
-                filename=filename,
-                hint_crop=hint_crop,
-                query=query_text
-            )
-            self.send_json({"status": "success", "result": prediction})
-            return
+        r1, r2 = st.columns(2)
+        with r1:
+            st.info(f"**🌱 Organic / Bio Remedy:**\n\n{organic}")
+        with r2:
+            st.info(f"**🧪 Targeted Chemical Remedy:**\n\n{chemical}")
 
-        # 2. API: Offline Sync Engine (FR-03)
-        # Accepts a 2KB packet containing timestamp, GPS polygon/coords, crop type, pathogen ID
-        elif path == '/api/v1/scans/sync':
-            scans_to_sync = body.get('scans', [])
-            if not isinstance(scans_to_sync, list) or len(scans_to_sync) == 0:
-                if 'crop_type' in body:
-                    scans_to_sync = [body]
-                else:
-                    self.send_json({"error": "Empty sync packet or invalid format"}, 400)
-                    return
+        # Voice Prescription & Audio Chime (FR-02)
+        if voice_engine is not None:
+            try:
+                presc = voice_engine.get_audio_prescription(disease_id, dialect)
+                script_text = presc.get("prescription_text") or presc.get("text") or str(presc)
+                st.markdown(f"**🔊 Farmer Voice Guidance ({dialect.upper()}):**")
+                st.write(script_text)
+                chime = voice_engine.generate_beeps_wav()
+                if chime:
+                    st.audio(chime, format="audio/wav")
+            except Exception:
+                pass
 
+        # Sync to Government GIS Database (FR-03)
+        if st.button("📡 Sync Scan to Government PostGIS Heatmap"):
+            scan_id = f"scn_{uuid.uuid4().hex[:10]}"
+            fuzzed_lat, fuzzed_lng = ai_engine.strip_exif_and_fuzz(user_lat, user_lng)
             conn = get_connection()
             cur = conn.cursor()
-            synced_ids = []
-
-            for s in scans_to_sync:
-                scan_id = s.get('id') or f"scn_{uuid.uuid4().hex[:10]}"
-                farmer_name = s.get('farmer_name', 'Local Farmer')
-                crop = s.get('crop_type', 'Wheat')
-                disease_id = s.get('disease_id', 'wht_rust_02')
-                disease_info = DISEASE_KNOWLEDGE_BASE.get(disease_id, DISEASE_KNOWLEDGE_BASE['wht_rust_02'])
-                confidence = float(s.get('confidence', 0.94))
-                severity = s.get('severity', disease_info['severity'])
-                lat = float(s.get('lat', 30.1984))
-                lng = float(s.get('lng', 71.4687))
-                district = s.get('district', 'Multan')
-                fuzzed_lat, fuzzed_lng = ai_engine.strip_exif_and_fuzz(lat, lng)
-
-                cur.execute('''
+            cur.execute(
+                """
                 INSERT OR REPLACE INTO crop_scans
                 (id, user_id, farmer_name, crop_type, disease_id, disease_name, confidence, severity,
                  lat, lng, district, sync_status, organic_remedy, chemical_remedy, fuzzed_lat, fuzzed_lng, created_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'synced', ?, ?, ?, ?, CURRENT_TIMESTAMP)
-                ''', (
-                    scan_id, s.get('user_id', 'usr_farmer'), farmer_name, crop,
-                    disease_id, disease_info['name'], confidence, severity,
-                    lat, lng, district, disease_info['organic_remedy'], disease_info['chemical_remedy'],
-                    fuzzed_lat, fuzzed_lng
-                ))
-                synced_ids.append(scan_id)
-
+                """,
+                (
+                    scan_id,
+                    "usr_farmer",
+                    farmer_name_global,
+                    crop_detected,
+                    disease_id,
+                    disease_name,
+                    round(confidence_pct / 100.0, 3),
+                    severity,
+                    user_lat,
+                    user_lng,
+                    user_district,
+                    organic,
+                    chemical,
+                    fuzzed_lat,
+                    fuzzed_lng,
+                ),
+            )
             conn.commit()
             conn.close()
+            st.success(f"Telemetry synchronized (`{scan_id}`)! Privacy EXIF stripped & fuzzed to 1km radius.")
 
-            self.send_json({
-                "status": "synchronized",
-                "synced_count": len(synced_ids),
-                "synced_ids": synced_ids,
-                "packet_size_kb": round(len(json.dumps(body)) / 1024.0, 2),
-                "message": "Telemetry integrated with Government PostGIS GIS Heatmap layer."
-            })
-            return
+        with st.expander("View Full AI Diagnostic JSON"):
+            st.json(pred)
 
-        # 3. API: Humanity Food Rescue Surplus Listing (FR-04)
-        elif path == '/api/v1/surplus/create':
+# ---------------------------------------------------------
+# TAB 2: GOVERNMENT GIS OUTBREAK TELEMETRY (FR-05)
+# ---------------------------------------------------------
+with tabs[1]:
+    st.subheader("🗺️ Government GIS Outbreak Telemetry & Early Warning System")
+    st.caption("Trigger Rule: >= 15 farms reporting severe pathogen within 5 km radius in 48 hours")
+
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute("SELECT * FROM crop_scans ORDER BY created_at DESC")
+    scans = [dict(r) for r in cur.fetchall()]
+    conn.close()
+
+    if scans:
+        df_scans = pd.DataFrame(scans)
+        if "lat" in df_scans.columns and "lng" in df_scans.columns:
+            map_df = df_scans[["lat", "lng"]].rename(columns={"lng": "lon"}).dropna()
+            if not map_df.empty:
+                st.map(map_df, zoom=7)
+
+        # Check outbreak clusters
+        severe_list = [s for s in scans if s.get("severity") in ("Critical", "Moderate")]
+        outbreak_count = 0
+        checked = set()
+        for i, s1 in enumerate(severe_list):
+            if s1["id"] in checked:
+                continue
+            nearby = [
+                s2
+                for s2 in severe_list
+                if haversine_distance(s1["lat"], s1["lng"], s2["lat"], s2["lng"]) <= 5.0
+            ]
+            if len(nearby) >= 15:
+                outbreak_count += 1
+                for item in nearby:
+                    checked.add(item["id"])
+                st.error(
+                    f"🚨 **CRITICAL OUTBREAK ALERT — {s1['district']}**: "
+                    f"{len(nearby)} farms affected by **{s1['disease_name']}** within 5km! Subsidy relief pre-authorized."
+                )
+
+        if outbreak_count == 0:
+            st.success("✅ No active 15-farm emergency outbreak clusters detected right now.")
+
+        display_cols = [c for c in ["created_at", "district", "farmer_name", "crop_type", "disease_name", "severity", "confidence"] if c in df_scans.columns]
+        st.dataframe(df_scans[display_cols], use_container_width=True)
+    else:
+        st.info("No telemetry scans recorded yet. Run a scan in Tab 1 and sync it.")
+
+# ---------------------------------------------------------
+# TAB 3: HUMANITY SURPLUS FOOD RESCUE (FR-04)
+# ---------------------------------------------------------
+with tabs[2]:
+    st.subheader("🍲 Humanity Surplus Food Rescue (Farm-to-Dastarkhwan)")
+    f_col1, f_col2 = st.columns([1, 2])
+
+    with f_col1:
+        st.markdown("#### 📢 Publish Surplus Harvest")
+        s_crop = st.text_input("Crop / Produce", value="Fresh Tomatoes")
+        s_weight = st.number_input("Quantity (kg)", min_value=5.0, value=120.0, step=10.0)
+        s_expiry = st.slider("Shelf Life / Expiry (Hours)", 6, 72, 24)
+        s_phone = st.text_input("Farmer Contact", value="+923001234567")
+        s_note = st.text_area("Pickup Note", value="Near-expiry surplus harvest ready for immediate charity pickup.")
+
+        if st.button("Publish Surplus Listing", type="primary"):
             listing_id = f"surp_{uuid.uuid4().hex[:8]}"
-            farmer_name = body.get('farmer_name', 'Local Farmer')
-            crop_type = body.get('crop_type', 'Fresh Tomatoes')
-            weight_kg = float(body.get('weight_kg', 100.0))
-            expiry_hours = int(body.get('expiry_hours', 24))
-            district = body.get('district', 'Multan')
-            lat = float(body.get('lat', 30.1984))
-            lng = float(body.get('lng', 71.4687))
-            contact = body.get('contact_phone', '+923000000000')
-            voice_note = body.get('voice_note_text', 'Near-expiry surplus crop available for immediate charity pickup.')
-
             conn = get_connection()
             cur = conn.cursor()
-            cur.execute('''
-            INSERT INTO surplus_listings
-            (id, farmer_id, farmer_name, crop_type, weight_kg, expiry_hours, district, lat, lng, contact_phone, voice_note_text, ngo_claimed, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, CURRENT_TIMESTAMP)
-            ''', (listing_id, 'usr_farmer', farmer_name, crop_type, weight_kg, expiry_hours, district, lat, lng, contact, voice_note))
+            cur.execute(
+                """
+                INSERT INTO surplus_listings
+                (id, farmer_id, farmer_name, crop_type, weight_kg, expiry_hours, district, lat, lng, contact_phone, voice_note_text, ngo_claimed, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, CURRENT_TIMESTAMP)
+                """,
+                (
+                    listing_id,
+                    "usr_farmer",
+                    farmer_name_global,
+                    s_crop,
+                    s_weight,
+                    s_expiry,
+                    user_district,
+                    user_lat,
+                    user_lng,
+                    s_phone,
+                    s_note,
+                ),
+            )
             conn.commit()
             conn.close()
+            st.success(f"Published `{s_crop}` ({s_weight} kg) to nearby NGOs!")
+            st.rerun()
 
-            self.send_json({
-                "status": "published",
-                "listing_id": listing_id,
-                "message": "Surplus harvest published to nearby Dastarkhwans and registered NGOs.",
-                "expiry_hours": expiry_hours
-            })
-            return
+    with f_col2:
+        st.markdown("#### 🤝 Active Charity & NGO Rescue Feed")
+        ngo_name = st.selectbox("Select Claiming NGO", ["Saylani Welfare Trust", "Edhi Foundation", "Alkhidmat Foundation", "Rizq Charity"])
+        conn = get_connection()
+        cur = conn.cursor()
+        cur.execute("SELECT * FROM surplus_listings ORDER BY created_at DESC")
+        listings = [dict(r) for r in cur.fetchall()]
+        conn.close()
 
-        # 4. API: Claim Food Rescue (FR-04)
-        elif path == '/api/v1/surplus/claim':
-            listing_id = body.get('listing_id')
-            ngo_name = body.get('ngo_name', 'Saylani Welfare Trust / Edhi Foundation')
+        if not listings:
+            st.info("No surplus food listings available right now.")
+        else:
+            for item in listings:
+                claimed = bool(item.get("ngo_claimed", 0))
+                with st.container(border=True):
+                    c_a, c_b = st.columns([3, 1])
+                    with c_a:
+                        st.markdown(f"**{item['crop_type']} — {item['weight_kg']} kg** ({item['district']})")
+                        st.caption(f"Farmer: {item['farmer_name']} | Contact: {item['contact_phone']} | Expires in {item['expiry_hours']}h")
+                        st.write(item.get("voice_note_text", ""))
+                    with c_b:
+                        if claimed:
+                            st.success(f"Claimed by\n{item.get('claimed_by_ngo', 'NGO')}")
+                        else:
+                            if st.button("Claim Rescue", key=f"claim_{item['id']}"):
+                                conn = get_connection()
+                                cur = conn.cursor()
+                                cur.execute(
+                                    "UPDATE surplus_listings SET ngo_claimed = 1, claimed_by_ngo = ?, claimed_at = CURRENT_TIMESTAMP WHERE id = ?",
+                                    (ngo_name, item["id"]),
+                                )
+                                conn.commit()
+                                conn.close()
+                                st.rerun()
 
-            conn = get_connection()
-            cur = conn.cursor()
-            cur.execute('''
-            UPDATE surplus_listings
-            SET ngo_claimed = 1, claimed_by_ngo = ?, claimed_at = CURRENT_TIMESTAMP
-            WHERE id = ?
-            ''', (ngo_name, listing_id))
-            conn.commit()
-            conn.close()
+# ---------------------------------------------------------
+# TAB 4: SUBSIDY VERIFICATION TOKEN ENGINE (FR-06)
+# ---------------------------------------------------------
+with tabs[3]:
+    st.subheader("🏛️ Tamper-Proof Agricultural Subsidy Token Verification")
+    st.caption("Cross-verifies farmer GPS land parcel against verified crop disease scans within 2.5 km")
 
-            self.send_json({
-                "status": "claimed",
-                "listing_id": listing_id,
-                "claimed_by": ngo_name,
-                "message": "Pickup scheduled. Farmer contacted with dispatch details."
-            })
-            return
+    sub_farmer = st.text_input("Applicant Farmer Name", value=farmer_name_global)
+    sub_parcel = st.text_input("Land Parcel / Khasra ID", value="KHEWAT-8842/KHASRA-104")
+    sc1, sc2 = st.columns(2)
+    with sc1:
+        sub_lat = st.number_input("Land Parcel Latitude", value=user_lat, format="%.4f")
+    with sc2:
+        sub_lng = st.number_input("Land Parcel Longitude", value=user_lng, format="%.4f")
 
-        # 5. API: Subsidy Verification Token Engine (FR-06)
-        # Cross-verifies farmer land coordinates with historical crop scan logs
-        elif path == '/api/v1/subsidy/verify':
-            farmer_name = body.get('farmer_name', 'Muhammad Aslam')
-            land_lat = float(body.get('land_lat', 30.1984))
-            land_lng = float(body.get('land_lng', 71.4687))
-            land_parcel_id = body.get('parcel_id', 'KHEWAT-8842/KHASRA-104')
-            requested_subsidy = body.get('subsidy_type', 'Emergency Outbreak Fertilizer Relief (NPK / Potash)')
+    if st.button("🔐 Verify Eligibility & Issue Digital Voucher", type="primary"):
+        conn = get_connection()
+        cur = conn.cursor()
+        cur.execute("SELECT * FROM crop_scans")
+        all_scans = [dict(r) for r in cur.fetchall()]
+        conn.close()
 
-            conn = get_connection()
-            cur = conn.cursor()
-            cur.execute('SELECT * FROM crop_scans WHERE district LIKE "%" OR lat != 0')
-            all_scans = [dict(r) for r in cur.fetchall()]
-            conn.close()
+        matched = [
+            s
+            for s in all_scans
+            if haversine_distance(sub_lat, sub_lng, s["lat"], s["lng"]) <= 2.5
+            and s["severity"] in ("Critical", "Moderate")
+        ]
 
-            # Cross-verify: Look for scans matching near the farmer's land coordinates (within 2 km)
-            matched_scans = []
-            for s in all_scans:
-                d = haversine_distance(land_lat, land_lng, s['lat'], s['lng'])
-                if d <= 2.5 and s['severity'] in ['Critical', 'Moderate']:
-                    matched_scans.append(s)
+        token_payload = f"{sub_farmer}:{sub_parcel}:{sub_lat:.4f}:{sub_lng:.4f}:{len(matched)}:{time.time()}"
+        token_hash = hashlib.sha256(token_payload.encode()).hexdigest()[:32].upper()
 
-            is_eligible = len(matched_scans) >= 1
-            verification_status = "APPROVED - DIGITAL SUBSIDY TOKEN ISSUED" if is_eligible else "PENDING REVIEW"
+        if matched:
+            st.success("✅ **APPROVED — DIGITAL SUBSIDY TOKEN ISSUED**")
+            st.code(
+                f"VOUCHER CODE : AGP-SUB-{token_hash[:16]}\n"
+                f"SHA-256 HASH : {token_hash}\n"
+                f"FARMER       : {sub_farmer} ({sub_parcel})\n"
+                f"RELIEF PKG   : 2 Bags DAP + 1 Bag Potash @ 80% Subsidy (Save Rs. 32,500)\n"
+                f"VALID UNTIL  : {(datetime.now() + timedelta(days=60)).strftime('%Y-%m-%d')}",
+                language="text",
+            )
+        else:
+            st.warning(
+                "⏳ **PENDING REVIEW**: No verified Critical/Moderate crop scan found within 2.5 km of these coordinates. "
+                "Sync an affected crop scan in Tab 1 first to auto-verify."
+            )
 
-            # Cryptographic Tamper-Proof Token Hash (SHA-256)
-            token_payload = f"{farmer_name}:{land_parcel_id}:{land_lat:.4f}:{land_lng:.4f}:{len(matched_scans)}:{time.time()}"
-            token_hash = hashlib.sha256(token_payload.encode()).hexdigest()[:36].upper()
-            voucher_qr_code = f"AGP-SUB-{token_hash[:16]}"
+# ---------------------------------------------------------
+# TAB 5: STUDENT DATASETS & AUTO-MODEL EVALUATOR (FR-07, FR-08)
+# ---------------------------------------------------------
+with tabs[4]:
+    st.subheader("🎓 Student AI Datasets Hub & Auto-Model Evaluator")
+    st.markdown("#### 📦 Open Zero-Cost Agricultural Datasets (EXIF Scrubbed)")
+    d1, d2, d3 = st.columns(3)
+    with d1:
+        st.info("**Cotton Leaf Curl Virus (CLCuV)**\n\n2,850+ Samples • YOLOv8 / COCO • 142 MB")
+    with d2:
+        st.info("**Wheat Yellow Stripe Rust**\n\n3,420+ Samples • TFLite / VOC • 198 MB")
+    with d3:
+        st.info("**South Punjab Mango Anthracnose**\n\n1,640+ Samples • JPEG 512x512 • 95 MB")
 
-            self.send_json({
-                "status": "success",
-                "verification_status": verification_status,
-                "is_eligible": is_eligible,
-                "token_id": f"AGP-TOK-{uuid.uuid4().hex[:8].upper()}",
-                "cryptographic_hash": token_hash,
-                "voucher_qr_payload": voucher_qr_code,
-                "farmer_name": farmer_name,
-                "land_parcel_id": land_parcel_id,
-                "gps_coordinates": {"lat": land_lat, "lng": land_lng},
-                "verified_historical_scans": len(matched_scans),
-                "matched_pathogens": [m['disease_name'] for m in matched_scans[:3]],
-                "subsidy_package": {
-                    "allocated_relief": "2 Bags DAP + 1 Bag SOP (Potash) @ 80% Subsidy",
-                    "monetary_value_saved": "Rs. 32,500",
-                    "valid_until": (datetime.now() + timedelta(days=60)).strftime('%Y-%m-%d')
-                }
-            })
-            return
+    st.divider()
+    st.markdown("#### 🧪 Benchmark Your Edge AI Model")
+    st_name = st.text_input("Student Researcher Name", value="Muhammad Muddassar")
+    st_uni = st.text_input("University", value="The Islamia University of Bahawalpur (IUB)")
+    st_model = st.text_input("Model Architecture Name", value="AgriPulse-MobileNetV3-INT8")
+    st_fw = st.selectbox("Framework", ["PyTorch", "TFLite (INT8)", "ONNX", "YOLOv8"])
 
-        # 6. API: Auto-Model Evaluator for Students (FR-08)
-        elif path == '/api/v1/student/evaluate-model':
-            model_name = body.get('model_name', 'CropVision-MobileNetV3')
-            student_name = body.get('student_name', 'Student Researcher')
-            university = body.get('university', 'University of Agriculture Faisalabad')
-            target_crop = body.get('target_crop', 'Wheat & Cotton')
-            framework = body.get('framework', 'TFLite (INT8)')
-
-            eval_result = ai_engine.evaluate_student_model(model_name, student_name, framework)
-
-            # Store in DB
-            conn = get_connection()
-            cur = conn.cursor()
-            model_id = f"mdl_{uuid.uuid4().hex[:8]}"
-            cur.execute('''
+    if st.button("⚡ Run Automated Benchmark Evaluation"):
+        eval_res = ai_engine.evaluate_student_model(st_model, st_name, st_fw)
+        conn = get_connection()
+        cur = conn.cursor()
+        model_id = f"mdl_{uuid.uuid4().hex[:8]}"
+        cur.execute(
+            """
             INSERT INTO datasets_models
             (id, student_id, student_name, university, model_name, framework, target_crop,
              f1_score, precision, recall, latency_ms, model_size_mb, cert_hash, status, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-            ''', (
-                model_id, f"std_{uuid.uuid4().hex[:6]}", student_name, university,
-                model_name, framework, target_crop,
-                eval_result['f1_score'], eval_result['precision'], eval_result['recall'],
-                eval_result['latency_ms'], eval_result['model_size_mb'], eval_result['cert_hash'],
-                eval_result['status']
-            ))
-            conn.commit()
-            conn.close()
+            VALUES (?, ?, ?, ?, ?, ?, 'Wheat & Cotton', ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+            """,
+            (
+                model_id,
+                f"std_{uuid.uuid4().hex[:6]}",
+                st_name,
+                st_uni,
+                st_model,
+                st_fw,
+                eval_res["f1_score"],
+                eval_res["precision"],
+                eval_res["recall"],
+                eval_res["latency_ms"],
+                eval_res["model_size_mb"],
+                eval_res["cert_hash"],
+                eval_res["status"],
+            ),
+        )
+        conn.commit()
+        conn.close()
+        st.success(f"Model Certified! F1-Score: **{eval_res['f1_score']}** | Latency: **{eval_res['latency_ms']} ms**")
+        st.json(eval_res)
 
-            eval_result['model_id'] = model_id
-            eval_result['student_name'] = student_name
-            eval_result['university'] = university
-            self.send_json(eval_result)
-            return
+# ---------------------------------------------------------
+# TAB 6: FREELANCER & DEVELOPER API GATEWAY (FR-09)
+# ---------------------------------------------------------
+with tabs[5]:
+    st.subheader("🔑 Developer & Freelancer Zero-Cost API Gateway")
+    dev_name = st.text_input("Developer Name", value="Muhammad Muddassar")
+    app_name = st.text_input("Application Name", value="AgriConnect Mobile Portal")
+    scopes = st.multiselect(
+        "API Scopes",
+        ["crop_ai:classify", "gis:outbreak_data", "weather_soil:read", "surplus:read"],
+        default=["crop_ai:classify", "gis:outbreak_data"],
+    )
 
-        # 7. API: Generate Scoped Freelancer API Key (FR-09)
-        elif path == '/api/v1/freelancer/keys/generate':
-            dev_name = body.get('freelancer_name', 'Independent Developer')
-            app_name = body.get('company_app_name', 'AgriConnect App')
-            scopes = body.get('scopes', ['crop_ai:classify', 'gis:outbreak_data'])
-            new_key = f"agp_live_{uuid.uuid4().hex[:20]}"
-
-            conn = get_connection()
-            cur = conn.cursor()
-            key_id = f"key_{uuid.uuid4().hex[:8]}"
-            cur.execute('''
+    if st.button("Generate Free Scoped API Key"):
+        new_key = f"agp_live_{uuid.uuid4().hex[:20]}"
+        conn = get_connection()
+        cur = conn.cursor()
+        cur.execute(
+            """
             INSERT INTO api_keys
             (id, freelancer_id, freelancer_name, company_app_name, api_key, scopes, monthly_quota, quota_used, contributions_count, status, created_at)
             VALUES (?, ?, ?, ?, ?, ?, 10000, 0, 0, 'active', CURRENT_TIMESTAMP)
-            ''', (key_id, f"freelancer_{uuid.uuid4().hex[:6]}", dev_name, app_name, new_key, json.dumps(scopes)))
-            conn.commit()
-            conn.close()
+            """,
+            (f"key_{uuid.uuid4().hex[:8]}", f"dev_{uuid.uuid4().hex[:6]}", dev_name, app_name, new_key, json.dumps(scopes)),
+        )
+        conn.commit()
+        conn.close()
+        st.success("API Key Created (10,000 Free Requests/Month):")
+        st.code(new_key)
 
-            self.send_json({
-                "status": "created",
-                "api_key": new_key,
-                "company_app_name": app_name,
-                "scopes": scopes,
-                "monthly_quota": 10000,
-                "cost": "Rs. 0 (Barter Ecosystem Enabled)"
-            })
-            return
-
-        else:
-            self.send_json({"error": "Endpoint not found"}, 404)
-
-    def serve_static_file(self, req_path):
-        if req_path in ('', '/'):
-            req_path = '/index.html'
-
-        # Sanitize path to prevent directory traversal
-        clean_path = req_path.lstrip('/')
-        if clean_path.startswith('static/'):
-            clean_path = clean_path[len('static/'):]
-
-        filepath = os.path.join(STATIC_DIR, clean_path)
-
-        # Only fallback to index.html for page routes (no file extension), NOT for missing assets
-        if not os.path.exists(filepath) or os.path.isdir(filepath):
-            _, ext = os.path.splitext(clean_path)
-            if not ext:
-                filepath = os.path.join(STATIC_DIR, 'index.html')
-
-        if not os.path.exists(filepath) or os.path.isdir(filepath):
-            self.send_response(404)
-            self.end_headers()
-            self.wfile.write(b"404 Not Found")
-            return
-
-        mime_type, _ = mimetypes.guess_type(filepath)
-        if filepath.endswith('.css'):
-            mime_type = 'text/css'
-        elif filepath.endswith('.js'):
-            mime_type = 'application/javascript'
-        elif filepath.endswith('.jpg') or filepath.endswith('.jpeg'):
-            mime_type = 'image/jpeg'
-        elif filepath.endswith('.png'):
-            mime_type = 'image/png'
-        elif filepath.endswith('.svg'):
-            mime_type = 'image/svg+xml'
-        mime_type = mime_type or 'application/octet-stream'
-
-        try:
-            with open(filepath, 'rb') as f:
-                content = f.read()
-            self.send_response(200)
-            self.send_header('Content-Type', mime_type)
-            self.send_header('Content-Length', str(len(content)))
-            self.send_header('Access-Control-Allow-Origin', '*')
-            self.end_headers()
-            self.wfile.write(content)
-        except Exception as e:
-            self.send_response(500)
-            self.end_headers()
-            self.wfile.write(str(e).encode('utf-8'))
-
-    def serve_openapi_spec(self):
-        spec = {
-            "openapi": "3.0.3",
-            "info": {
-                "title": "AgriPulse AI - REST API Gateway & Microservices Hub",
-                "version": "1.0.0",
-                "description": "Zero-Cost National Smart Agriculture, Subsidy & Developer Ecosystem. Provides free plug-and-play APIs for crop diagnostics, GIS outbreak heatmaps, weather-soil indices, and surplus food rescue."
-            },
-            "servers": [{"url": "/", "description": "Local Edge & GovTech Server"}],
-            "paths": {
-                "/api/v1/diagnostic/classify": {
-                    "post": {
-                        "summary": "Edge AI Leaf Disease Detection (FR-01)",
-                        "description": "Executes quantized neural model inference on leaf images with instant remedies.",
-                        "responses": {"200": {"description": "Disease classification and treatment recommendations"}}
-                    }
-                },
-                "/api/v1/scans/sync": {
-                    "post": {
-                        "summary": "Offline Telemetry Sync Engine (FR-03)",
-                        "description": "Synchronizes 2KB telemetry packet into Government PostGIS GIS layer.",
-                        "responses": {"200": {"description": "Synchronization confirmation"}}
-                    }
-                },
-                "/api/v1/gis/outbreak-telemetry": {
-                    "get": {
-                        "summary": "Government GIS Outbreak Telemetry & Clusters (FR-05)",
-                        "description": "Returns GeoJSON feature collections, heatmaps, and triggers 15-farm/5km outbreak alerts.",
-                        "responses": {"200": {"description": "Real-time outbreak telemetry"}}
-                    }
-                },
-                "/api/v1/subsidy/verify": {
-                    "post": {
-                        "summary": "Subsidy Verification & Tamper-Proof Token (FR-06)",
-                        "description": "Cross-verifies farmer GPS parcel with scan logs to generate SHA-256 subsidy vouchers.",
-                        "responses": {"200": {"description": "Cryptographically verified digital subsidy token"}}
-                    }
-                },
-                "/api/v1/surplus/list": {
-                    "get": {
-                        "summary": "Humanity Food Rescue Surplus Listings (FR-04)",
-                        "description": "List perishable surplus harvests available for Dastarkhwans and NGOs.",
-                        "responses": {"200": {"description": "List of available crop surplus listings"}}
-                    }
-                },
-                "/api/v1/student/evaluate-model": {
-                    "post": {
-                        "summary": "Auto-Model Evaluator & Benchmark (FR-08)",
-                        "description": "Tests student models against validation dataset, outputs F1-score and issued certificate.",
-                        "responses": {"200": {"description": "Evaluation benchmark metrics and certificate"}}
-                    }
-                }
-            }
-        }
-        self.send_json(spec)
-
-    def serve_swagger_ui(self):
-        html = """<!DOCTYPE html>
-<html>
-<head>
-    <title>AgriPulse AI - API Gateway Interactive Docs</title>
-    <meta charset="utf-8"/>
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui.css">
-</head>
-<body style="margin: 0; background: #0f172a;">
-    <div style="background: #064e3b; color: white; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #10b981;">
-        <div>
-            <h2 style="margin:0; font-family: system-ui;">AgriPulse AI: Developer REST API Gateway</h2>
-            <p style="margin: 4px 0 0; color: #a7f3d0; font-size: 14px;">Plug-and-Play Zero-Cost Microservices & OpenAPI Interactive Playground</p>
-        </div>
-        <a href="/" style="background: #10b981; color: white; padding: 8px 16px; border-radius: 6px; text-decoration: none; font-weight: bold; font-family: system-ui;">Back to AgriPulse App</a>
-    </div>
-    <div id="swagger-ui"></div>
-    <script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui-bundle.js"></script>
-    <script>
-        window.onload = function() {
-            SwaggerUIBundle({
-                url: "/api/v1/openapi.json",
-                dom_id: '#swagger-ui',
-                presets: [SwaggerUIBundle.presets.apis],
-                layout: "BaseLayout"
-            });
-        }
-    </script>
-</body>
-</html>"""
-        self.send_response(200)
-        self.send_header('Content-Type', 'text/html; charset=utf-8')
-        self.send_header('Content-Length', str(len(html.encode('utf-8'))))
-        self.end_headers()
-        self.wfile.write(html.encode('utf-8'))
-
-class ReusableThreadingHTTPServer(ThreadingHTTPServer):
-    allow_reuse_address = True
-    daemon_threads = True
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute("SELECT company_app_name, freelancer_name, api_key, monthly_quota, status, created_at FROM api_keys ORDER BY created_at DESC")
+    keys_rows = [dict(r) for r in cur.fetchall()]
+    conn.close()
+    if keys_rows:
+        st.dataframe(pd.DataFrame(keys_rows), use_container_width=True)
 
 
 def run_server(port=8080):
+    """Compatibility stub when imported by run_server.py."""
     init_db()
-    server_address = ('', port)
-    httpd = ReusableThreadingHTTPServer(server_address, AgriPulseHandler)
-    print(f"================================================================")
-    print(f" [OK] AgriPulse AI Decoupled Core Backend Running on http://localhost:{port}")
-    print(f" [OK] Interactive Swagger API Docs: http://localhost:{port}/docs")
-    print(f" [OK] Zero-Cost Multi-Stakeholder Ecosystem Ready")
-    print(f"================================================================")
-    try:
-        httpd.serve_forever()
-    except KeyboardInterrupt:
-        print("\nShutting down AgriPulse AI server gracefully.")
-        httpd.server_close()
-
-if __name__ == '__main__':
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8080
-    run_server(port)
